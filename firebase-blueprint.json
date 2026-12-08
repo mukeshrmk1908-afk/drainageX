@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated engineer profile for saved drainage networks and simulation records.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "DrainageNetwork": {
+      "title": "DrainageNetwork",
+      "description": "User-constructed virtual underground drainage network anchored to a real city.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "cityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "catchmentAreaSqM": {
+          "type": "number"
+        },
+        "runoffCoefficient": {
+          "type": "number"
+        },
+        "nodes": {
+          "type": "array",
+          "description": "Bounded list of up to 60 virtual drainage junctions, storage tanks, pumps, and outlets."
+        },
+        "edges": {
+          "type": "array",
+          "description": "Bounded list of up to 120 virtual drainage pipeline segments."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "cityName",
+        "country",
+        "latitude",
+        "longitude",
+        "catchmentAreaSqM",
+        "runoffCoefficient",
+        "nodes",
+        "edges",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SimulationRecord": {
+      "title": "SimulationRecord",
+      "description": "Persisted mathematical simulation run and scenario summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "cityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["live-weather", "custom-rainfall", "disaster"]
+        },
+        "weatherProvider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "totalRainfallMm": {
+          "type": "number"
+        },
+        "peakIntensityMmHr": {
+          "type": "number"
+        },
+        "totalRunoffM3": {
+          "type": "number"
+        },
+        "peakWaterLevelM": {
+          "type": "number"
+        },
+        "overloadedCount": {
+          "type": "number"
+        },
+        "blockedCount": {
+          "type": "number"
+        },
+        "summaryNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "cityName",
+        "mode",
+        "weatherProvider",
+        "totalRainfallMm",
+        "peakIntensityMmHr",
+        "totalRunoffM3",
+        "peakWaterLevelM",
+        "overloadedCount",
+        "blockedCount",
+        "summaryNote",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile documents keyed by Firebase Auth UID."
+    },
+    "/drainageNetworks/{networkId}": {
+      "schema": { "$ref": "#/entities/DrainageNetwork" },
+      "description": "Saved virtual drainage network designs owned by authenticated users."
+    },
+    "/simulationRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/SimulationRecord" },
+      "description": "Saved mathematical simulation experiment records owned by authenticated users."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DRAINAGEX",
+  "description": "Live City Digital Twin for smart drainage network modelling, real-time weather intelligence, mathematical simulation, and urban flood-risk screening.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

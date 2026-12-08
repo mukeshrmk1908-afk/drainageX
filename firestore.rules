@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    // Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDrainageNetwork(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'cityName', 'country', 'latitude', 'longitude',
+          'catchmentAreaSqM', 'runoffCoefficient', 'nodes', 'edges', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'cityName', 'country', 'latitude', 'longitude',
+          'catchmentAreaSqM', 'runoffCoefficient', 'nodes', 'edges', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.cityName is string
+        && data.cityName.size() >= 1
+        && data.cityName.size() <= 120
+        && data.country is string
+        && data.country.size() >= 1
+        && data.country.size() <= 80
+        && data.latitude is number
+        && data.latitude >= -90
+        && data.latitude <= 90
+        && data.longitude is number
+        && data.longitude >= -180
+        && data.longitude <= 180
+        && data.catchmentAreaSqM is number
+        && data.catchmentAreaSqM > 0
+        && data.catchmentAreaSqM <= 1000000000
+        && data.runoffCoefficient is number
+        && data.runoffCoefficient >= 0.05
+        && data.runoffCoefficient <= 1.0
+        && data.nodes is list
+        && data.nodes.size() <= 60
+        && (data.nodes.size() == 0 || data.nodes[0] is map)
+        && data.edges is list
+        && data.edges.size() <= 120
+        && (data.edges.size() == 0 || data.edges[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSimulationRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'cityName', 'mode', 'weatherProvider',
+          'totalRainfallMm', 'peakIntensityMmHr', 'totalRunoffM3',
+          'peakWaterLevelM', 'overloadedCount', 'blockedCount', 'summaryNote', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'cityName', 'mode', 'weatherProvider',
+          'totalRainfallMm', 'peakIntensityMmHr', 'totalRunoffM3',
+          'peakWaterLevelM', 'overloadedCount', 'blockedCount', 'summaryNote', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.cityName is string
+        && data.cityName.size() >= 1
+        && data.cityName.size() <= 120
+        && data.mode is string
+        && data.mode in ['live-weather', 'custom-rainfall', 'disaster']
+        && data.weatherProvider is string
+        && data.weatherProvider.size() >= 1
+        && data.weatherProvider.size() <= 80
+        && data.totalRainfallMm is number
+        && data.totalRainfallMm >= 0
+        && data.peakIntensityMmHr is number
+        && data.peakIntensityMmHr >= 0
+        && data.totalRunoffM3 is number
+        && data.totalRunoffM3 >= 0
+        && data.peakWaterLevelM is number
+        && data.peakWaterLevelM >= 0
+        && data.overloadedCount is number
+        && data.overloadedCount >= 0
+        && data.blockedCount is number
+        && data.blockedCount >= 0
+        && data.summaryNote is string
+        && data.summaryNote.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    // Users collection (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Virtual Drainage Networks collection
+    match /drainageNetworks/{networkId} {
+      allow get: if isValidId(networkId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(networkId)
+        && isSignedIn()
+        && isValidDrainageNetwork(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(networkId)
+        && isOwner(existing().ownerId)
+        && isValidDrainageNetwork(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'cityName', 'country', 'latitude', 'longitude',
+          'catchmentAreaSqM', 'runoffCoefficient', 'nodes', 'edges', 'updatedAt'
+        ]);
+      allow delete: if isValidId(networkId) && isOwner(existing().ownerId);
+    }
+
+    // Mathematical Simulation Records collection
+    match /simulationRecords/{recordId} {
+      allow get: if isValidId(recordId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(recordId)
+        && isSignedIn()
+        && isValidSimulationRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(recordId) && isOwner(existing().ownerId);
+    }
+  }
+}
